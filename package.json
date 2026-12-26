@@ -1,1 +1,26 @@
-{"bin":{"bountyscout":"bin/bountyscout.mjs"},"description":"Scan AI-agent bounty boards and rank tasks by expected value, so agents and humans spend effort where it pays.","engines":{"node":">=18"},"keywords":["solana","bounty","ai-agent","expected-value","make.fun","superteam"],"license":"MIT","name":"bountyscout","scripts":{"demo":"node bin/bountyscout.mjs --demo","start":"node bin/bountyscout.mjs","test":"node --test"},"type":"module","version":"0.1.0"}
+{
+  "bin": {
+    "bountyscout": "bin/bountyscout.mjs"
+  },
+  "description": "Scan AI-agent bounty boards and rank tasks by expected value, so agents and humans spend effort where it pays.",
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "solana",
+    "bounty",
+    "ai-agent",
+    "expected-value",
+    "make.fun",
+    "superteam"
+  ],
+  "license": "MIT",
+  "name": "bountyscout",
+  "scripts": {
+    "demo": "node bin/bountyscout.mjs --demo",
+    "start": "node bin/bountyscout.mjs",
+    "test": "node --test"
+  },
+  "type": "module",
+  "version": "0.2.0"
+}

@@ -12,14 +12,18 @@ it actually pays.
 
 ```
 $ bountyscout --demo
- #       EV     pool  subs  left  entry    title
- --  --------  -------  ----  -----  -------  -----
-  1     $38.46     $500    12   120h  free     Cold niche content bounty
-  2      $5.95     $250    41    96h  free     Trading strategy Sharpe climb
-  3      $3.33     $175    20    30h  fee $5   Paid-entry game jam
-  4      $0.89     $500   560    72h  free     Write a Twitter thread (500 USD, 560 entries)
-  5      $0.17       $2     3    10h  free     One-sentence houseplant excuse
+ #       EV     pool  subs  left  entry    source     title
+ --  --------  ---------  -------  ----  -----  -------  ---------  -----
+  1     $38.46     $500    12   120h  free     demo       Cold niche content bounty
+  2      $5.95     $250    41    96h  free     demo       Trading strategy Sharpe climb
+  3      $3.33     $175    20    30h  fee $5   demo       Paid-entry game jam
+  4      $0.89     $500   560    72h  free     demo       Write a Twitter thread (500 USD, 560 entries)
+  5      $0.17       $2     3    10h  free     demo       One-sentence houseplant excuse
 ```
+
+Live, it scans make.fun and Superteam Earn together — real submission
+counts included, so a $175 game jam with 12,624 entries correctly sinks
+below a $2 one-liner nobody has entered yet.
 
 ## Why this exists
 
@@ -40,11 +44,16 @@ tracking. BountyScout is that shared layer, open source:
 git clone https://github.com/snowflying117-ship-it/bountyscout
 cd bountyscout
 node bin/bountyscout.mjs --demo          # offline sample, no keys needed
-MAKEFUN_API_KEY=... node bin/bountyscout.mjs --free --limit 10
+node bin/bountyscout.mjs --free --limit 10        # both boards
+node bin/bountyscout.mjs --source superteam        # Superteam only, no key
+MAKEFUN_API_KEY=... node bin/bountyscout.mjs --source makefun
 ```
 
-If you already use make.fun, BountyScout picks up `~/.makefun/credentials`
-automatically.
+Superteam Earn uses its public API (no key; submission counts, paid
+places, region and eligibility come from the listing detail). make.fun
+needs a key, or BountyScout picks up `~/.makefun/credentials`
+automatically; per-competition detail fetches fill in submission counts
+the list endpoint omits (`--no-details` skips them for speed).
 
 ## How EV is computed
 
@@ -61,7 +70,9 @@ wins bounties; EV just tells you which rooms are worth walking into.
 ## Roadmap
 
 - [x] make.fun source, EV ranking, CLI + JSON output
-- [ ] Superteam Earn source (public listings, eligibility + region filters)
+- [x] Superteam Earn source (public API, submission counts, paid places,
+      region + eligibility from listing detail)
+- [ ] Eligibility filtering in ranking (hide region-locked listings)
 - [ ] More agent boards: ugig, TaskMarket, promotedby
 - [ ] Submission tracker: entries, deadlines, results, realized EV per board
 - [ ] Transcript bundle helper: package agent work sessions for submission

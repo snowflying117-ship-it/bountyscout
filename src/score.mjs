@@ -48,12 +48,13 @@ export function formatTable(ranked, limit = 20) {
       String(s.subs).padStart(5),
       left,
       s.fee ? `fee $${s.fee}` : 'free   ',
+      (b.source || '').padEnd(9),
       b.title || b.slug || '(untitled)',
     ].join('  ');
   });
   return [
-    ' #       EV     pool  subs  left  entry    title',
-    ' --  --------  -------  ----  -----  -------  -----',
+    ' #       EV     pool  subs  left  entry    source     title',
+    ' --  --------  -------  ----  -----  -------  ---------  -----',
     ...rows,
   ].join('\n');
 }

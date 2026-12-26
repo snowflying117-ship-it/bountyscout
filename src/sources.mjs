@@ -23,7 +23,26 @@ function makefunApiKey() {
   return null;
 }
 
-export async function fetchMakefun() {
+async function mapPool(items, limit, fn) {
+  const out = new Array(items.length);
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: Math.min(limit, items.length) }, async () => {
+      while (next < items.length) {
+        const i = next++;
+        out[i] = await fn(items[i], i);
+      }
+    })
+  );
+  return out;
+}
+
+// make.fun list endpoint omits submission counts, so EV would rank by pool
+// per paid place and overrate crowded bounties. With `details: true` we
+// fetch each competition's public detail (submissionCount, paidPlaces)
+// for the top `detailLimit` listings by pool. Detail failures keep the
+// list values rather than failing the scan.
+export async function fetchMakefun({ details = true, detailLimit = 40 } = {}) {
   const key = makefunApiKey();
   if (!key) {
     throw new Error(
@@ -35,13 +54,11 @@ export async function fetchMakefun() {
   });
   if (!res.ok) throw new Error(`make.fun API ${res.status}`);
   const data = await res.json();
-  return (data.open_competitions || []).map((c) => ({
+  const listings = (data.open_competitions || []).map((c) => ({
     slug: c.slug,
     title: c.title,
     reward: Number(c.prize_total_usd ?? c.rewardAmount ?? c.reward ?? 0),
     winners: c.paidPlaces ?? c.winners ?? 10,
-    // The list endpoint does not publish submission counts; EV then ranks
-    // by pool per paid place. Per-competition detail fetch is on the roadmap.
     submissions: c.submissionCount ?? c.submissions ?? 0,
     entryFee: typeof c.entry_fee === 'number' ? c.entry_fee : Number(c.entry_fee?.amount_usd ?? c.entryFee ?? 0),
     deadline: c.entries_close ?? c.deadline ?? c.endsAt ?? null,
@@ -49,6 +66,73 @@ export async function fetchMakefun() {
     url: c.slug ? `https://make.fun/bounty/${c.slug}` : null,
     source: 'make.fun',
   }));
+
+  if (!details) return listings;
+  const targets = [...listings].sort((a, b) => b.reward - a.reward).slice(0, detailLimit);
+  await mapPool(targets, 8, async (listing) => {
+    try {
+      const r = await fetch(`https://make.fun/api/competitions/${encodeURIComponent(listing.slug)}`);
+      if (!r.ok) return;
+      const body = await r.json();
+      const c = body.competition || body;
+      if (typeof c.submissionCount === 'number') listing.submissions = c.submissionCount;
+      if (typeof c.paidPlaces === 'number' && c.paidPlaces > 0) listing.winners = c.paidPlaces;
+      if (typeof c.rewardAmount === 'number' && c.rewardAmount > 0) listing.reward = c.rewardAmount;
+    } catch {
+      // Keep list values; one bad detail must not sink the scan.
+    }
+  });
+  return listings;
+}
+
+// Superteam Earn public API: no key needed. The list endpoint already
+// carries submission counts (_count.Submission); the detail endpoint adds
+// the payout split (rewards + maxBonusSpots = paid places), region and
+// eligibility, which decide whether a listing is enterable at all.
+export function superteamWinners(detail) {
+  const rewards = detail?.rewards || {};
+  const places = Object.keys(rewards).filter((k) => k !== '99').length;
+  const bonus = Number(detail?.maxBonusSpots || 0);
+  return places + bonus || null;
+}
+
+export async function fetchSuperteam({ details = true, take = 100 } = {}) {
+  const res = await fetch(`https://superteam.fun/api/listings?take=${take}`);
+  if (!res.ok) throw new Error(`Superteam API ${res.status}`);
+  const data = await res.json();
+  const listings = (Array.isArray(data) ? data : [])
+    .filter((c) => c.status === 'OPEN' && c.type === 'bounty')
+    .map((c) => ({
+      slug: c.slug,
+      title: c.title,
+      reward: Number(c.rewardAmount ?? 0),
+      token: c.token || 'USDC',
+      winners: null, // filled from detail; null = unknown, scorer defaults
+      submissions: c._count?.Submission ?? 0,
+      entryFee: 0,
+      deadline: c.deadline ?? null,
+      agentAccess: c.agentAccess ?? null,
+      url: c.slug ? `https://superteam.fun/earn/listing/${c.slug}` : null,
+      source: 'superteam',
+    }));
+
+  if (!details) return listings;
+  await mapPool(listings, 8, async (listing) => {
+    try {
+      const r = await fetch(
+        `https://superteam.fun/api/listings/details/${encodeURIComponent(listing.slug)}`
+      );
+      if (!r.ok) return;
+      const d = await r.json();
+      listing.winners = superteamWinners(d);
+      listing.region = d.region ?? null;
+      listing.eligibility = Array.isArray(d.eligibility) ? d.eligibility : [];
+      listing.skills = (d.skills || []).map((s) => s.skills).filter(Boolean);
+    } catch {
+      // Keep list values.
+    }
+  });
+  return listings;
 }
 
 // Offline sample so the tool runs with zero setup.
