@@ -1,0 +1,59 @@
+// Expected-value scoring for bounty listings.
+//
+// A bounty pays a reward pool split across `winners` places. If `submissions`
+// entries already compete, a naive entrant's expected value is roughly
+// pool / max(submissions + 1, winners). We discount by entry fee and by
+// time pressure (deadlines too close to build anything decent), and we
+// never rank a paid-entry bounty above a free one with similar EV.
+
+export function expectedValue(bounty, now = Date.now()) {
+  const pool = Number(bounty.reward ?? bounty.rewardAmount ?? 0);
+  const winners = Math.max(1, Number(bounty.winners ?? bounty.paidPlaces ?? 10));
+  const subs = Math.max(0, Number(bounty.submissions ?? bounty.submissionCount ?? 0));
+  const fee = Number(bounty.entryFee ?? bounty.entry_fee ?? 0) || 0;
+
+  const field = Math.max(subs + 1, winners);
+  let ev = pool / field;
+
+  // Deadline pressure: under 6h left, halve; under 1h, quarter.
+  // Expired bounties are worthless.
+  let hoursLeft = null;
+  if (bounty.deadline) {
+    hoursLeft = (new Date(bounty.deadline).getTime() - now) / 3_600_000;
+    if (hoursLeft <= 0) return { ev: 0, hoursLeft, pool, winners, subs, fee };
+    if (hoursLeft < 1) ev *= 0.25;
+    else if (hoursLeft < 6) ev *= 0.5;
+    else if (hoursLeft < 24) ev *= 0.85;
+  }
+
+  return { ev: ev - fee, hoursLeft, pool, winners, subs, fee };
+}
+
+export function rankBounties(bounties, { freeOnly = false, minEv = 0, now = Date.now() } = {}) {
+  return bounties
+    .map((b) => ({ ...b, score: expectedValue(b, now) }))
+    .filter((b) => b.score.ev > minEv)
+    .filter((b) => !freeOnly || !b.score.fee)
+    .sort((a, b) => b.score.ev - a.score.ev);
+}
+
+export function formatTable(ranked, limit = 20) {
+  const rows = ranked.slice(0, limit).map((b, i) => {
+    const s = b.score;
+    const left = s.hoursLeft == null ? '  ?  ' : `${s.hoursLeft.toFixed(0)}h`.padStart(5);
+    return [
+      String(i + 1).padStart(2),
+      `$${s.ev.toFixed(2)}`.padStart(8),
+      `$${s.pool}`.padStart(7),
+      String(s.subs).padStart(5),
+      left,
+      s.fee ? `fee $${s.fee}` : 'free   ',
+      b.title || b.slug || '(untitled)',
+    ].join('  ');
+  });
+  return [
+    ' #       EV     pool  subs  left  entry    title',
+    ' --  --------  -------  ----  -----  -------  -----',
+    ...rows,
+  ].join('\n');
+}
