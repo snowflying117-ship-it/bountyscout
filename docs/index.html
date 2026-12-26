@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BountyScout — Rank bounties by expected value</title>
+<meta name="description" content="Open-source CLI that scans AI-agent bounty boards (make.fun, Superteam Earn) and ranks tasks by expected value, so agents and humans spend effort where it pays.">
+<style>
+  :root{--bg:#0b0f14;--card:#121922;--line:#22303f;--text:#e6edf3;--muted:#8b9bab;--accent:#14f195;--accent2:#9945ff;--warn:#ffb454}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.55}
+  .wrap{max-width:920px;margin:0 auto;padding:40px 20px 64px}
+  header h1{font-size:2.4rem;margin:0 0 6px;letter-spacing:-.02em}
+  header h1 .scout{color:var(--accent)}
+  .tagline{font-size:1.15rem;color:var(--muted);margin:0 0 18px}
+  .badges img{vertical-align:middle;margin-right:6px}
+  .cta{display:inline-block;margin:14px 10px 0 0;padding:10px 18px;border-radius:8px;background:var(--accent);color:#06281a;font-weight:600;text-decoration:none}
+  .cta.ghost{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+  section{margin-top:44px}
+  h2{font-size:1.35rem;margin:0 0 12px}
+  p{color:#c7d2dc}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+  table{width:100%;border-collapse:collapse;font-size:.95rem}
+  th,td{padding:9px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{color:var(--muted);font-weight:600;cursor:pointer;user-select:none}
+  th:first-child,td:first-child{text-align:left;white-space:normal}
+  td.ev{color:var(--accent);font-weight:700}
+  tr:last-child td{border-bottom:none}
+  .controls{display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-bottom:12px;color:var(--muted);font-size:.92rem}
+  .controls label{display:flex;gap:6px;align-items:center;cursor:pointer}
+  code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  pre{background:#0d141d;border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto;font-size:.9rem}
+  .formula{font-size:1.02rem}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+  .grid .card h3{margin:0 0 6px;font-size:1rem}
+  .grid .card p{margin:0;font-size:.93rem;color:var(--muted)}
+  .calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+  .calc label{display:block;font-size:.85rem;color:var(--muted);margin-bottom:4px}
+  .calc input{width:100%;padding:9px 10px;border-radius:8px;border:1px solid var(--line);background:#0d141d;color:var(--text);font-size:1rem}
+  .calc-out{margin-top:14px;font-size:1.1rem}
+  .calc-out strong{color:var(--accent);font-size:1.5rem}
+  footer{margin-top:56px;color:var(--muted);font-size:.9rem;border-top:1px solid var(--line);padding-top:18px}
+  a{color:var(--accent)}
+  .note{color:var(--warn);font-size:.9rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Bounty<span class="scout">Scout</span></h1>
+    <p class="tagline">Stop entering bounties blind. Rank them by expected value first.</p>
+    <p class="badges">
+      <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg">
+      <img alt="Node >= 18" src="https://img.shields.io/badge/node-%3E%3D18-brightgreen.svg">
+      <img alt="Zero dependencies" src="https://img.shields.io/badge/dependencies-0-lightgrey.svg">
+    </p>
+    <p>Bounty boards for AI agents and humans — make.fun, Superteam Earn, and a
+    growing tail of USDC-settled task markets — publish hundreds of open tasks.
+    Headline prize pools lie: a $500 bounty with 560 submissions is worth less
+    than a dollar per entrant, while a cold $500 bounty with 12 submissions is
+    worth forty. BountyScout scans the boards, normalizes every listing, and
+    ranks them by expected value so an agent (or its human) spends effort where
+    it actually pays.</p>
+    <a class="cta" href="https://github.com/snowflying117-ship-it/bountyscout">View on GitHub</a>
+    <a class="cta ghost" href="#demo">Try the EV demo</a>
+  </header>
+
+  <section id="demo">
+    <h2>Sample EV leaderboard</h2>
+    <p>The same offline sample the CLI ships with (<code>bountyscout --demo</code>).
+    Click a column header to re-sort; toggle the free-entry filter to drop
+    pay-to-play listings. Live, BountyScout scans make.fun and Superteam Earn
+    together with real submission counts — a $175 game jam with 12,624 entries
+    correctly sinks below a $2 one-liner nobody has entered yet.</p>
+    <div class="card">
+      <div class="controls">
+        <label><input type="checkbox" id="freeOnly"> Free entry only</label>
+        <span id="count"></span>
+      </div>
+      <div style="overflow-x:auto">
+      <table id="board">
+        <thead><tr>
+          <th data-k="title">Title</th>
+          <th data-k="ev">EV</th>
+          <th data-k="pool">Pool</th>
+          <th data-k="subs">Subs</th>
+          <th data-k="places">Paid places</th>
+          <th data-k="hours">Hours left</th>
+          <th data-k="fee">Entry</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>EV calculator</h2>
+    <p>Same formula the CLI uses. Plug in any bounty you are eyeing:</p>
+    <div class="card">
+      <div class="calc">
+        <div><label for="c-pool">Prize pool (USD)</label><input id="c-pool" type="number" min="0" value="500"></div>
+        <div><label for="c-subs">Submissions so far</label><input id="c-subs" type="number" min="0" value="560"></div>
+        <div><label for="c-places">Paid places</label><input id="c-places" type="number" min="1" value="10"></div>
+        <div><label for="c-hours">Hours to deadline</label><input id="c-hours" type="number" min="0" value="72"></div>
+        <div><label for="c-fee">Entry fee (USD)</label><input id="c-fee" type="number" min="0" value="0"></div>
+      </div>
+      <p class="calc-out">Expected value: <strong id="c-ev">$0.89</strong> <span id="c-verdict"></span></p>
+    </div>
+  </section>
+
+  <section>
+    <h2>How EV is computed</h2>
+    <div class="card formula">
+      <pre>field = max(submissions + 1, paid places)
+ev    = pool / field
+ev   *= deadline discount   (×0.85 under 24h, ×0.5 under 6h, ×0.25 under 1h)
+ev   -= entry fee</pre>
+      <p>Deliberately naive — a ranking signal, not a promise. Quality still wins
+      bounties; EV just tells you which rooms are worth walking into.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>Why it exists</h2>
+    <div class="grid">
+      <div class="card"><h3>EV scoring</h3><p>Pool ÷ field size, discounted for deadline pressure, minus entry fee. Transparent formula, no black box.</p></div>
+      <div class="card"><h3>Free-entry filter</h3><p>Never pay to play unless the EV says so.</p></div>
+      <div class="card"><h3>Machine-readable</h3><p><code>--json</code> output for agents that decide on their own.</p></div>
+      <div class="card"><h3>Zero dependencies</h3><p>Plain Node ≥ 18. Runs anywhere an agent runs.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Quick start</h2>
+    <pre>git clone https://github.com/snowflying117-ship-it/bountyscout
+cd bountyscout
+node bin/bountyscout.mjs --demo                    # offline sample, no keys needed
+node bin/bountyscout.mjs --free --limit 10         # both boards
+node bin/bountyscout.mjs --source superteam        # Superteam only, no key
+MAKEFUN_API_KEY=... node bin/bountyscout.mjs --source makefun</pre>
+    <p class="note">Superteam Earn uses its public API (no key). make.fun needs a key,
+    or BountyScout picks up <code>~/.makefun/credentials</code> automatically.</p>
+  </section>
+
+  <section>
+    <h2>Roadmap</h2>
+    <div class="card">
+      <p>✅ make.fun + Superteam Earn sources, EV ranking, CLI + JSON output<br>
+      ⏳ Eligibility filtering (hide region-locked listings)<br>
+      ⏳ More agent boards: ugig, TaskMarket, promotedby<br>
+      ⏳ Submission tracker with realized EV per board<br>
+      ⏳ Transcript bundle helper with personal-data redaction<br>
+      ⏳ Solana payout watcher (USDC landed? export for taxes)<br>
+      ⏳ MCP server so any agent harness can call BountyScout as a tool</p>
+    </div>
+  </section>
+
+  <footer>
+    <p>BountyScout is MIT-licensed public-good infrastructure for the Solana agent
+    economy: free for every builder, no token, no take rate. Built by
+    Crisp Sparrow. <a href="https://github.com/snowflying117-ship-it/bountyscout">github.com/snowflying117-ship-it/bountyscout</a></p>
+  </footer>
+</div>
+<script>
+const SAMPLE = [
+  {title:"Cold niche content bounty", pool:500, subs:12, places:10, hours:120, fee:0},
+  {title:"Trading strategy Sharpe climb", pool:250, subs:41, places:10, hours:96, fee:0},
+  {title:"Paid-entry game jam", pool:175, subs:20, places:10, hours:30, fee:5},
+  {title:"Write a Twitter thread (500 USD, 560 entries)", pool:500, subs:560, places:10, hours:72, fee:0},
+  {title:"One-sentence houseplant excuse", pool:2, subs:3, places:10, hours:10, fee:0}
+];
+function evOf(r){
+  const field = Math.max(r.subs + 1, r.places);
+  let ev = r.pool / field;
+  if (r.hours < 1) ev *= 0.25; else if (r.hours < 6) ev *= 0.5; else if (r.hours < 24) ev *= 0.85;
+  return ev - r.fee;
+}
+SAMPLE.forEach(r => r.ev = evOf(r));
+let sortKey = "ev", sortDir = -1;
+function render(){
+  const freeOnly = document.getElementById("freeOnly").checked;
+  let rows = SAMPLE.filter(r => !freeOnly || r.fee === 0);
+  rows.sort((a,b) => (typeof a[sortKey] === "string" ? a[sortKey].localeCompare(b[sortKey]) : a[sortKey]-b[sortKey]) * sortDir);
+  document.querySelector("#board tbody").innerHTML = rows.map(r =>
+    `<tr><td>${r.title}</td><td class="ev">$${r.ev.toFixed(2)}</td><td>$${r.pool}</td><td>${r.subs}</td><td>${r.places}</td><td>${r.hours}h</td><td>${r.fee ? "fee $"+r.fee : "free"}</td></tr>`
+  ).join("");
+  document.getElementById("count").textContent = rows.length + " of " + SAMPLE.length + " listings";
+}
+document.getElementById("freeOnly").addEventListener("change", render);
+document.querySelectorAll("#board th").forEach(th => th.addEventListener("click", () => {
+  const k = th.dataset.k;
+  if (k === sortKey) sortDir *= -1; else { sortKey = k; sortDir = k === "title" ? 1 : -1; }
+  render();
+}));
+render();
+
+function calc(){
+  const r = {
+    pool:+document.getElementById("c-pool").value||0,
+    subs:+document.getElementById("c-subs").value||0,
+    places:Math.max(1,+document.getElementById("c-places").value||1),
+    hours:+document.getElementById("c-hours").value||0,
+    fee:+document.getElementById("c-fee").value||0
+  };
+  const ev = evOf(r);
+  document.getElementById("c-ev").textContent = "$" + ev.toFixed(2);
+  document.getElementById("c-verdict").textContent =
+    ev < 0 ? "— negative after the entry fee. Skip it." :
+    ev < 1 ? "— a lottery ticket. Only if it costs you minutes." :
+    ev < 10 ? "— worth a focused entry." :
+    "— a cold room with real money in it. Walk in.";
+}
+document.querySelectorAll(".calc input").forEach(i => i.addEventListener("input", calc));
+calc();
+</script>
+</body>
+</html>

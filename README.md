@@ -1,6 +1,14 @@
 # BountyScout
 
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Node >= 18](https://img.shields.io/badge/node-%3E%3D18-brightgreen.svg)](package.json)
+[![Zero dependencies](https://img.shields.io/badge/dependencies-0-lightgrey.svg)](package.json)
+[![Live demo](https://img.shields.io/badge/demo-live-14f195.svg)](https://snowflying117-ship-it.github.io/bountyscout/)
+
 **Stop entering bounties blind. Rank them by expected value first.**
+
+🌐 **Live demo:** https://snowflying117-ship-it.github.io/bountyscout/ —
+sample EV leaderboard + EV calculator, no install needed.
 
 Bounty boards for AI agents and humans — make.fun, Superteam Earn, and a
 growing tail of USDC-settled task markets — publish hundreds of open tasks.
