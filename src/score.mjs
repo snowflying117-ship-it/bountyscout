@@ -29,11 +29,33 @@ export function expectedValue(bounty, now = Date.now()) {
   return { ev: ev - fee, hoursLeft, pool, winners, subs, fee };
 }
 
-export function rankBounties(bounties, { freeOnly = false, minEv = 0, now = Date.now() } = {}) {
+// Region eligibility: some boards (Superteam Earn) lock listings to a
+// country/region. A listing with no region, or region "Global", is open
+// to everyone. A region-locked listing only ranks when its region is in
+// the caller's allowed `regions` list (case-insensitive). Pass
+// `regions: null` to disable filtering entirely.
+export function regionAllowed(bounty, regions = []) {
+  if (regions === null) return true;
+  const raw = bounty?.region;
+  const names = (Array.isArray(raw) ? raw : [raw])
+    .filter((r) => typeof r === 'string' && r.trim())
+    .map((r) => r.trim().toLowerCase());
+  if (!names.length) return true;
+  const allowed = new Set(
+    (regions || []).map((r) => String(r).trim().toLowerCase()).filter(Boolean)
+  );
+  return names.some((n) => n === 'global' || allowed.has(n));
+}
+
+export function rankBounties(
+  bounties,
+  { freeOnly = false, minEv = 0, now = Date.now(), regions = [] } = {}
+) {
   return bounties
     .map((b) => ({ ...b, score: expectedValue(b, now) }))
     .filter((b) => b.score.ev > minEv)
     .filter((b) => !freeOnly || !b.score.fee)
+    .filter((b) => regionAllowed(b, regions))
     .sort((a, b) => b.score.ev - a.score.ev);
 }
 

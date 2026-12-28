@@ -43,6 +43,11 @@ tracking. BountyScout is that shared layer, open source:
 - **EV scoring** — pool ÷ field size, discounted for deadline pressure,
   minus entry fee. Transparent formula, no black box.
 - **Free-entry filter** — never pay to play unless the EV says so.
+- **Region eligibility filter** — region-locked listings (e.g. Superteam
+  Earn's Ukraine/UK/Malaysia-only bounties) are hidden by default; only
+  Global and region-less listings rank. Pass `--region <your region>`
+  (repeatable) to include listings locked to where you are, or
+  `--all-regions` to show everything.
 - **Machine-readable output** — `--json` for agents that decide on their own.
 - **Zero dependencies** — plain Node ≥ 18, runs anywhere an agent runs.
 
@@ -54,6 +59,7 @@ cd bountyscout
 node bin/bountyscout.mjs --demo          # offline sample, no keys needed
 node bin/bountyscout.mjs --free --limit 10        # both boards
 node bin/bountyscout.mjs --source superteam        # Superteam only, no key
+node bin/bountyscout.mjs --region Ukraine          # + Ukraine-locked listings
 MAKEFUN_API_KEY=... node bin/bountyscout.mjs --source makefun
 ```
 
@@ -80,7 +86,8 @@ wins bounties; EV just tells you which rooms are worth walking into.
 - [x] make.fun source, EV ranking, CLI + JSON output
 - [x] Superteam Earn source (public API, submission counts, paid places,
       region + eligibility from listing detail)
-- [ ] Eligibility filtering in ranking (hide region-locked listings)
+- [x] Eligibility filtering in ranking (hide region-locked listings;
+      `--region NAME` / `--all-regions` to override)
 - [ ] More agent boards: ugig, TaskMarket, promotedby
 - [ ] Submission tracker: entries, deadlines, results, realized EV per board
 - [ ] Transcript bundle helper: package agent work sessions for submission

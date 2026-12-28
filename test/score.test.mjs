@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { expectedValue, rankBounties } from '../src/score.mjs';
+import { expectedValue, rankBounties, regionAllowed } from '../src/score.mjs';
 
 const now = Date.parse('2026-12-26T00:00:00Z');
 const inHours = (h) => new Date(now + h * 3_600_000).toISOString();
@@ -28,4 +28,44 @@ test('rankBounties sorts by EV and filters paid when asked', () => {
   ];
   assert.equal(rankBounties(list, { now })[0].title, 'paid');
   assert.equal(rankBounties(list, { now, freeOnly: true }).length, 1);
+});
+
+test('region filtering: Global and region-less listings rank by default', () => {
+  const list = [
+    { title: 'global', reward: 100, submissions: 1, deadline: inHours(72), region: 'Global' },
+    { title: 'no-region', reward: 100, submissions: 1, deadline: inHours(72), region: null },
+    { title: 'missing-region', reward: 100, submissions: 1, deadline: inHours(72) },
+    { title: 'empty-region', reward: 100, submissions: 1, deadline: inHours(72), region: '' },
+  ];
+  assert.equal(rankBounties(list, { now }).length, 4);
+});
+
+test('region filtering: region-locked listings are hidden by default', () => {
+  const list = [
+    { title: 'ukraine-only', reward: 1000, submissions: 1, deadline: inHours(72), region: 'Ukraine' },
+    { title: 'uk-only', reward: 1000, submissions: 1, deadline: inHours(72), region: 'United Kingdom' },
+    { title: 'global', reward: 100, submissions: 1, deadline: inHours(72), region: 'Global' },
+  ];
+  assert.deepEqual(rankBounties(list, { now }).map((b) => b.title), ['global']);
+});
+
+test('region filtering: --region allowlist admits that region, case-insensitively', () => {
+  const list = [
+    { title: 'ukraine-only', reward: 1000, submissions: 1, deadline: inHours(72), region: 'Ukraine' },
+    { title: 'malaysia-only', reward: 1000, submissions: 1, deadline: inHours(72), region: 'Malaysia' },
+    { title: 'global', reward: 100, submissions: 1, deadline: inHours(72), region: 'Global' },
+  ];
+  const ranked = rankBounties(list, { now, regions: ['ukraine'] });
+  assert.deepEqual(ranked.map((b) => b.title).sort(), ['global', 'ukraine-only']);
+});
+
+test('region filtering: regions:null disables filtering (--all-regions)', () => {
+  const list = [
+    { title: 'ukraine-only', reward: 100, submissions: 1, deadline: inHours(72), region: 'Ukraine' },
+    { title: 'global', reward: 100, submissions: 1, deadline: inHours(72), region: 'Global' },
+  ];
+  assert.equal(rankBounties(list, { now, regions: null }).length, 2);
+  assert.equal(regionAllowed({ region: 'Ukraine' }, null), true);
+  assert.equal(regionAllowed({ region: 'Ukraine' }), false);
+  assert.equal(regionAllowed({ region: ['Ukraine', 'Global'] }), true);
 });

@@ -9,6 +9,11 @@ const value = (flag, fallback) => {
   const i = args.indexOf(flag);
   return i >= 0 && args[i + 1] ? args[i + 1] : fallback;
 };
+// Repeatable / comma-separated flag, e.g. --region Ukraine --region Malaysia,Global
+const values = (flag) =>
+  args.flatMap((a, i) =>
+    a === flag && args[i + 1] ? args[i + 1].split(',').map((v) => v.trim()).filter(Boolean) : []
+  );
 
 if (has('--help') || has('-h')) {
   console.log(`bountyscout — rank bounties by expected value
@@ -16,6 +21,7 @@ if (has('--help') || has('-h')) {
 Usage:
   bountyscout [--demo] [--source all|makefun|superteam] [--free]
               [--min-ev N] [--limit N] [--json] [--no-details]
+              [--region NAME]... [--all-regions]
 
   --demo          use offline sample data (no API key needed)
   --source NAME   boards to scan (default all; a board that fails is
@@ -26,6 +32,10 @@ Usage:
   --json          machine-readable output
   --no-details    skip per-listing detail fetches (submission counts on
                   make.fun, paid places / region on Superteam)
+  --region NAME   also show listings locked to NAME (repeatable or
+                  comma-separated; by default only Global / region-less
+                  listings rank, region-locked ones are hidden)
+  --all-regions   disable region filtering, show every listing
 
 Sources: make.fun (MAKEFUN_API_KEY env or ~/.makefun/credentials),
 Superteam Earn (public API, no key). More boards on the roadmap.`);
@@ -51,10 +61,11 @@ async function collect() {
 }
 
 const bounties = await collect();
-const ranked = rankBounties(bounties, {
-  freeOnly: has('--free'),
-  minEv: Number(value('--min-ev', 0)),
-});
+const regions = has('--all-regions') ? null : values('--region');
+const rankOpts = { freeOnly: has('--free'), minEv: Number(value('--min-ev', 0)) };
+const ranked = rankBounties(bounties, { ...rankOpts, regions });
+const hiddenByRegion =
+  regions === null ? 0 : rankBounties(bounties, { ...rankOpts, regions: null }).length - ranked.length;
 const limit = Number(value('--limit', 20));
 
 if (has('--json')) {
@@ -62,4 +73,10 @@ if (has('--json')) {
 } else {
   console.log(formatTable(ranked, limit));
   console.log(`\n${ranked.length} bounties ranked. EV = pool / max(submissions+1, winners), discounted for deadline pressure, minus entry fee.`);
+  if (hiddenByRegion > 0) {
+    console.log(
+      `${hiddenByRegion} region-locked ${hiddenByRegion === 1 ? 'listing' : 'listings'} hidden; ` +
+        'pass --region <your region> to include yours, or --all-regions to show all.'
+    );
+  }
 }
