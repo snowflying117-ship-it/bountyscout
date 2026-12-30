@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { expectedValue, rankBounties, regionAllowed } from '../src/score.mjs';
+import { expectedValue, rankBounties, regionAllowed, tokenAllowed } from '../src/score.mjs';
 
 const now = Date.parse('2026-12-26T00:00:00Z');
 const inHours = (h) => new Date(now + h * 3_600_000).toISOString();
@@ -68,4 +68,19 @@ test('region filtering: regions:null disables filtering (--all-regions)', () => 
   assert.equal(regionAllowed({ region: 'Ukraine' }, null), true);
   assert.equal(regionAllowed({ region: 'Ukraine' }), false);
   assert.equal(regionAllowed({ region: ['Ukraine', 'Global'] }), true);
+});
+
+test('token filtering: USDC-only ranking drops USDG, keeps token-less', () => {
+  const list = [
+    { title: 'usdg', reward: 1000, submissions: 1, deadline: inHours(72), token: 'USDG' },
+    { title: 'usdc', reward: 100, submissions: 1, deadline: inHours(72), token: 'usdc' },
+    { title: 'no-token', reward: 100, submissions: 1, deadline: inHours(72) },
+  ];
+  assert.equal(rankBounties(list, { now }).length, 3);
+  assert.deepEqual(
+    rankBounties(list, { now, tokens: ['USDC'] }).map((b) => b.title).sort(),
+    ['no-token', 'usdc']
+  );
+  assert.equal(tokenAllowed({ token: 'USDG' }, null), true);
+  assert.equal(tokenAllowed({ token: 'USDG' }, ['USDC']), false);
 });

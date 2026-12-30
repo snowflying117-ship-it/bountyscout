@@ -126,6 +126,7 @@ export async function fetchSuperteam({ details = true, take = 100 } = {}) {
       const d = await r.json();
       listing.winners = superteamWinners(d);
       listing.region = d.region ?? null;
+      if (typeof d.token === 'string' && d.token) listing.token = d.token;
       listing.eligibility = Array.isArray(d.eligibility) ? d.eligibility : [];
       listing.skills = (d.skills || []).map((s) => s.skills).filter(Boolean);
     } catch {

@@ -47,15 +47,31 @@ export function regionAllowed(bounty, regions = []) {
   return names.some((n) => n === 'global' || allowed.has(n));
 }
 
+// Payout-token filter: some boards pay in tokens an entrant cannot or
+// will not collect (e.g. Superteam USDG vs USDC). A listing with no
+// token named is treated as USD and always passes; otherwise its token
+// must be in the caller's allowed `tokens` list (case-insensitive).
+// Pass `tokens: null` (the default) to disable filtering entirely.
+export function tokenAllowed(bounty, tokens = null) {
+  if (tokens === null) return true;
+  const token = typeof bounty?.token === 'string' ? bounty.token.trim() : '';
+  if (!token) return true;
+  const allowed = new Set(
+    (tokens || []).map((t) => String(t).trim().toUpperCase()).filter(Boolean)
+  );
+  return allowed.has(token.toUpperCase());
+}
+
 export function rankBounties(
   bounties,
-  { freeOnly = false, minEv = 0, now = Date.now(), regions = [] } = {}
+  { freeOnly = false, minEv = 0, now = Date.now(), regions = [], tokens = null } = {}
 ) {
   return bounties
     .map((b) => ({ ...b, score: expectedValue(b, now) }))
     .filter((b) => b.score.ev > minEv)
     .filter((b) => !freeOnly || !b.score.fee)
     .filter((b) => regionAllowed(b, regions))
+    .filter((b) => tokenAllowed(b, tokens))
     .sort((a, b) => b.score.ev - a.score.ev);
 }
 
