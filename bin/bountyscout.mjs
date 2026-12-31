@@ -20,14 +20,16 @@ if (has('--help') || has('-h')) {
 
 Usage:
   bountyscout [--demo] [--source all|makefun|superteam] [--free]
-              [--min-ev N] [--limit N] [--json] [--no-details]
-              [--region NAME]... [--all-regions]
+              [--min-ev N] [--min-days N] [--limit N] [--json]
+              [--no-details] [--region NAME]... [--all-regions]
 
   --demo          use offline sample data (no API key needed)
   --source NAME   boards to scan (default all; a board that fails is
                   reported on stderr and skipped)
   --free          only free-entry bounties
   --min-ev N      drop bounties with EV at or below N USD
+  --min-days N    drop bounties closing in under N days (content
+                  bounties need time to write and gather views)
   --limit N       show top N (default 20)
   --json          machine-readable output
   --no-details    skip per-listing detail fetches (submission counts on
@@ -62,7 +64,11 @@ async function collect() {
 
 const bounties = await collect();
 const regions = has('--all-regions') ? null : values('--region');
-const rankOpts = { freeOnly: has('--free'), minEv: Number(value('--min-ev', 0)) };
+const rankOpts = {
+  freeOnly: has('--free'),
+  minEv: Number(value('--min-ev', 0)),
+  minHoursLeft: Number(value('--min-days', 0)) * 24,
+};
 const ranked = rankBounties(bounties, { ...rankOpts, regions });
 const hiddenByRegion =
   regions === null ? 0 : rankBounties(bounties, { ...rankOpts, regions: null }).length - ranked.length;

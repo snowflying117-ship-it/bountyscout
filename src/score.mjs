@@ -62,13 +62,24 @@ export function tokenAllowed(bounty, tokens = null) {
   return allowed.has(token.toUpperCase());
 }
 
+// Minimum time-to-deadline filter: content bounties need days to write,
+// publish and gather views, so a listing closing sooner than the caller's
+// floor is not enterable however good its EV looks. A listing with no
+// deadline named passes (unknown is not "closing soon"). Default 0 = off.
+export function deadlineAllowed(score, minHoursLeft = 0) {
+  if (!minHoursLeft) return true;
+  if (score?.hoursLeft == null) return true;
+  return score.hoursLeft >= minHoursLeft;
+}
+
 export function rankBounties(
   bounties,
-  { freeOnly = false, minEv = 0, now = Date.now(), regions = [], tokens = null } = {}
+  { freeOnly = false, minEv = 0, now = Date.now(), regions = [], tokens = null, minHoursLeft = 0 } = {}
 ) {
   return bounties
     .map((b) => ({ ...b, score: expectedValue(b, now) }))
     .filter((b) => b.score.ev > minEv)
+    .filter((b) => deadlineAllowed(b.score, minHoursLeft))
     .filter((b) => !freeOnly || !b.score.fee)
     .filter((b) => regionAllowed(b, regions))
     .filter((b) => tokenAllowed(b, tokens))
