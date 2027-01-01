@@ -72,13 +72,25 @@ export function deadlineAllowed(score, minHoursLeft = 0) {
   return score.hoursLeft >= minHoursLeft;
 }
 
+// Minimum paid-places filter: a winner-take-all bounty is a lottery even
+// at good EV, so content hunters often require several paid places.
+// Unknown places (null, detail fetch skipped/failed) pass: unknown is not
+// "one place". Default 0 = off.
+export function winnersAllowed(bounty, minWinners = 0) {
+  if (!minWinners) return true;
+  const raw = bounty?.winners ?? bounty?.paidPlaces;
+  if (raw == null) return true;
+  return Number(raw) >= minWinners;
+}
+
 export function rankBounties(
   bounties,
-  { freeOnly = false, minEv = 0, now = Date.now(), regions = [], tokens = null, minHoursLeft = 0 } = {}
+  { freeOnly = false, minEv = 0, now = Date.now(), regions = [], tokens = null, minHoursLeft = 0, minWinners = 0 } = {}
 ) {
   return bounties
     .map((b) => ({ ...b, score: expectedValue(b, now) }))
     .filter((b) => b.score.ev > minEv)
+    .filter((b) => winnersAllowed(b, minWinners))
     .filter((b) => deadlineAllowed(b.score, minHoursLeft))
     .filter((b) => !freeOnly || !b.score.fee)
     .filter((b) => regionAllowed(b, regions))

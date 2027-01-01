@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { expectedValue, rankBounties, regionAllowed, tokenAllowed, deadlineAllowed } from '../src/score.mjs';
+import { expectedValue, rankBounties, regionAllowed, tokenAllowed, deadlineAllowed, winnersAllowed } from '../src/score.mjs';
 
 const now = Date.parse('2026-12-26T00:00:00Z');
 const inHours = (h) => new Date(now + h * 3_600_000).toISOString();
@@ -99,4 +99,20 @@ test('deadline filtering: minHoursLeft drops soon-closing, keeps no-deadline', (
   assert.equal(deadlineAllowed({ hoursLeft: 10 }, 0), true);
   assert.equal(deadlineAllowed({ hoursLeft: null }, 72), true);
   assert.equal(deadlineAllowed({ hoursLeft: 10 }, 72), false);
+});
+
+test('winners filtering: minWinners drops winner-take-all, keeps unknown', () => {
+  const list = [
+    { title: 'one-place', reward: 1000, submissions: 1, winners: 1, deadline: inHours(96) },
+    { title: 'three-places', reward: 100, submissions: 1, winners: 3, deadline: inHours(96) },
+    { title: 'unknown-places', reward: 100, submissions: 1, winners: null, deadline: inHours(96) },
+  ];
+  assert.equal(rankBounties(list, { now }).length, 3);
+  assert.deepEqual(
+    rankBounties(list, { now, minWinners: 3 }).map((b) => b.title).sort(),
+    ['three-places', 'unknown-places']
+  );
+  assert.equal(winnersAllowed({ winners: 1 }, 0), true);
+  assert.equal(winnersAllowed({ paidPlaces: 5 }, 3), true);
+  assert.equal(winnersAllowed({ winners: 2 }, 3), false);
 });

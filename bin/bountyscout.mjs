@@ -20,7 +20,8 @@ if (has('--help') || has('-h')) {
 
 Usage:
   bountyscout [--demo] [--source all|makefun|superteam] [--free]
-              [--min-ev N] [--min-days N] [--limit N] [--json]
+              [--min-ev N] [--min-days N] [--min-winners N]
+              [--limit N] [--json]
               [--no-details] [--region NAME]... [--all-regions]
 
   --demo          use offline sample data (no API key needed)
@@ -30,6 +31,8 @@ Usage:
   --min-ev N      drop bounties with EV at or below N USD
   --min-days N    drop bounties closing in under N days (content
                   bounties need time to write and gather views)
+  --min-winners N drop bounties paying fewer than N places
+                  (unknown places pass; winner-take-all is a lottery)
   --limit N       show top N (default 20)
   --json          machine-readable output
   --no-details    skip per-listing detail fetches (submission counts on
@@ -68,6 +71,7 @@ const rankOpts = {
   freeOnly: has('--free'),
   minEv: Number(value('--min-ev', 0)),
   minHoursLeft: Number(value('--min-days', 0)) * 24,
+  minWinners: Number(value('--min-winners', 0)),
 };
 const ranked = rankBounties(bounties, { ...rankOpts, regions });
 const hiddenByRegion =
